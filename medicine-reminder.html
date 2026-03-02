@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediCare — Daily Medicine Reminder</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --mint: #00C9A7;
+    --mint-light: #E6FBF7;
+    --coral: #FF6B6B;
+    --gold: #FFD166;
+    --navy: #0D1B2A;
+    --slate: #2E4057;
+    --fog: #F4F7F5;
+    --glass: rgba(255,255,255,0.7);
+    --shadow: 0 8px 32px rgba(0,0,0,0.08);
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--fog);
+    color: var(--navy);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background blobs */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; right: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(0,201,167,0.15), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -150px; left: -150px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(255,107,107,0.1), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(0,201,167,0.15);
+    padding: 16px 32px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.5rem; color: var(--navy);
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--mint), #0FA37E);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  #clock {
+    font-size: 0.9rem; font-weight: 500; color: var(--slate);
+    background: var(--mint-light);
+    padding: 6px 14px; border-radius: 20px;
+  }
+  .btn-add {
+    background: linear-gradient(135deg, var(--mint), #0FA37E);
+    color: #fff; border: none; border-radius: 12px;
+    padding: 10px 20px; font-size: 0.9rem; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+    transition: transform .2s, box-shadow .2s;
+    box-shadow: 0 4px 15px rgba(0,201,167,0.35);
+  }
+  .btn-add:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,201,167,0.45); }
+
+  /* ── MAIN ── */
+  main {
+    max-width: 960px; margin: 0 auto;
+    padding: 40px 24px;
+    position: relative; z-index: 1;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    display: grid; grid-template-columns: 1fr auto;
+    align-items: center; gap: 24px;
+    margin-bottom: 40px;
+    animation: fadeUp .6s ease both;
+  }
+  .hero h1 { font-family: 'DM Serif Display', serif; font-size: 2.2rem; line-height: 1.2; }
+  .hero h1 span { color: var(--mint); }
+  .hero p { color: var(--slate); margin-top: 8px; font-size: 1rem; }
+  .today-pill {
+    background: var(--navy); color: #fff;
+    padding: 12px 24px; border-radius: 16px; text-align: center;
+    min-width: 140px; flex-shrink: 0;
+  }
+  .today-pill .day { font-size: 0.75rem; opacity: .6; letter-spacing: .08em; text-transform: uppercase; }
+  .today-pill .date { font-family: 'DM Serif Display', serif; font-size: 1.6rem; }
+
+  /* ── STATS ── */
+  .stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+    margin-bottom: 40px;
+    animation: fadeUp .6s .1s ease both;
+  }
+  .stat-card {
+    background: var(--glass); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.9);
+    border-radius: 20px; padding: 20px 24px;
+    box-shadow: var(--shadow);
+  }
+  .stat-card .label { font-size: 0.78rem; color: var(--slate); text-transform: uppercase; letter-spacing: .06em; }
+  .stat-card .value { font-family: 'DM Serif Display', serif; font-size: 2rem; margin-top: 4px; }
+  .stat-card.green .value { color: var(--mint); }
+  .stat-card.red .value { color: var(--coral); }
+  .stat-card.gold .value { color: #E8A000; }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.3rem; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+    animation: fadeUp .6s .2s ease both;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px; background: rgba(0,0,0,0.08);
+  }
+
+  /* ── MEDICINE LIST ── */
+  #med-list { display: flex; flex-direction: column; gap: 14px; margin-bottom: 48px; }
+
+  .med-card {
+    background: var(--glass); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.9);
+    border-radius: 20px; padding: 20px 24px;
+    box-shadow: var(--shadow);
+    display: flex; align-items: center; gap: 18px;
+    transition: transform .25s, box-shadow .25s;
+    animation: slideIn .4s ease both;
+    position: relative; overflow: hidden;
+  }
+  .med-card:hover { transform: translateY(-3px); box-shadow: 0 12px 36px rgba(0,0,0,0.1); }
+  .med-card.taken { opacity: .55; }
+  .med-card.taken::after {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,201,167,0.04) 10px, rgba(0,201,167,0.04) 20px);
+  }
+
+  .med-color-bar {
+    width: 5px; height: 60px; border-radius: 10px; flex-shrink: 0;
+  }
+  .med-icon {
+    width: 48px; height: 48px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+  }
+  .med-info { flex: 1; }
+  .med-name { font-weight: 600; font-size: 1.05rem; }
+  .med-sub { font-size: 0.83rem; color: var(--slate); margin-top: 3px; }
+  .med-time {
+    background: var(--mint-light); color: #0FA37E;
+    font-size: 0.8rem; font-weight: 600;
+    padding: 4px 10px; border-radius: 8px; margin-top: 6px;
+    display: inline-block;
+  }
+  .med-time.overdue { background: #FFF0F0; color: var(--coral); }
+  .med-time.upcoming { background: #FFFBE6; color: #B8860B; }
+
+  .med-actions { display: flex; align-items: center; gap: 10px; }
+  .btn-take {
+    background: linear-gradient(135deg, var(--mint), #0FA37E);
+    color: #fff; border: none; border-radius: 10px;
+    padding: 9px 18px; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; transition: transform .2s, opacity .2s;
+    white-space: nowrap;
+  }
+  .btn-take:hover { transform: scale(1.05); }
+  .btn-take:disabled { opacity: .4; cursor: default; transform: none; }
+  .btn-delete {
+    background: none; border: 1px solid rgba(255,107,107,0.3);
+    color: var(--coral); border-radius: 10px;
+    width: 36px; height: 36px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; transition: background .2s;
+  }
+  .btn-delete:hover { background: #FFF0F0; }
+
+  /* ── NOTIFICATION BANNER ── */
+  #notif-banner {
+    position: fixed; top: 80px; right: 24px; z-index: 999;
+    display: flex; flex-direction: column; gap: 10px;
+    pointer-events: none;
+  }
+  .notif {
+    background: var(--navy); color: #fff;
+    padding: 14px 20px; border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    max-width: 300px; pointer-events: all;
+    display: flex; gap: 12px; align-items: flex-start;
+    animation: slideInRight .4s ease both;
+  }
+  .notif-icon { font-size: 20px; flex-shrink: 0; margin-top: 2px; }
+  .notif-title { font-weight: 600; font-size: 0.9rem; }
+  .notif-body { font-size: 0.8rem; opacity: .75; margin-top: 2px; }
+  @keyframes slideInRight {
+    from { opacity: 0; transform: translateX(60px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* ── MODAL ── */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(13,27,42,0.5);
+    backdrop-filter: blur(4px);
+    z-index: 200; display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .3s;
+  }
+  .overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: #fff; border-radius: 28px;
+    padding: 36px; width: 100%; max-width: 440px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.15);
+    transform: scale(.92) translateY(20px);
+    transition: transform .35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .overlay.open .modal { transform: scale(1) translateY(0); }
+  .modal h2 { font-family: 'DM Serif Display', serif; font-size: 1.6rem; margin-bottom: 24px; }
+
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--slate); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .05em; }
+  .field input, .field select {
+    width: 100%; padding: 12px 16px;
+    border: 1.5px solid #E0E7EC;
+    border-radius: 12px; font-size: 0.95rem; font-family: inherit;
+    outline: none; transition: border-color .2s;
+    background: var(--fog);
+  }
+  .field input:focus, .field select:focus { border-color: var(--mint); }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  .color-picker { display: flex; gap: 10px; flex-wrap: wrap; }
+  .color-opt {
+    width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+    border: 3px solid transparent; transition: border-color .2s, transform .2s;
+  }
+  .color-opt.selected { border-color: var(--navy); transform: scale(1.15); }
+
+  .modal-actions { display: flex; gap: 12px; margin-top: 28px; }
+  .btn-cancel {
+    flex: 1; padding: 13px; border: 1.5px solid #E0E7EC;
+    background: none; border-radius: 12px; cursor: pointer;
+    font-family: inherit; font-size: 0.95rem; font-weight: 600; color: var(--slate);
+    transition: background .2s;
+  }
+  .btn-cancel:hover { background: var(--fog); }
+  .btn-save {
+    flex: 2; padding: 13px;
+    background: linear-gradient(135deg, var(--mint), #0FA37E);
+    color: #fff; border: none; border-radius: 12px; cursor: pointer;
+    font-family: inherit; font-size: 0.95rem; font-weight: 700;
+    box-shadow: 0 4px 15px rgba(0,201,167,0.35);
+    transition: transform .2s, box-shadow .2s;
+  }
+  .btn-save:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,201,167,0.45); }
+
+  /* ── EMPTY STATE ── */
+  #empty {
+    text-align: center; padding: 64px 32px;
+    animation: fadeUp .6s ease both;
+  }
+  #empty .empty-icon { font-size: 56px; margin-bottom: 16px; }
+  #empty p { color: var(--slate); font-size: 1rem; }
+
+  /* ── PROGRESS ── */
+  .progress-wrap { margin-bottom: 40px; animation: fadeUp .6s .15s ease both; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 500; margin-bottom: 8px; color: var(--slate); }
+  .progress-bar { height: 10px; background: #E0E7EC; border-radius: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--mint), #0FA37E); border-radius: 10px; transition: width .6s cubic-bezier(0.34,1.56,0.64,1); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-20px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @media (max-width: 600px) {
+    header { padding: 12px 16px; }
+    main { padding: 24px 16px; }
+    .hero { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+    .field-row { grid-template-columns: 1fr; }
+    .modal { margin: 16px; padding: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">💊</div>
+    MediCare
+  </div>
+  <div class="header-right">
+    <div id="clock">—</div>
+    <button class="btn-add" onclick="openModal()">＋ Add Medicine</button>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div>
+      <h1>Your <span>Daily</span><br>Medicine Reminder</h1>
+      <p>Stay on track, feel your best — every single day.</p>
+    </div>
+    <div class="today-pill">
+      <div class="day">Today</div>
+      <div class="date" id="today-date">—</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card green">
+      <div class="label">Taken Today</div>
+      <div class="value" id="stat-taken">0</div>
+    </div>
+    <div class="stat-card red">
+      <div class="label">Remaining</div>
+      <div class="value" id="stat-remaining">0</div>
+    </div>
+    <div class="stat-card gold">
+      <div class="label">Total</div>
+      <div class="value" id="stat-total">0</div>
+    </div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span>Today's Progress</span>
+      <span id="prog-pct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+
+  <div class="section-title">💊 Your Medicines</div>
+  <div id="med-list"></div>
+  <div id="empty">
+    <div class="empty-icon">🫙</div>
+    <p>No medicines added yet.<br>Click <strong>＋ Add Medicine</strong> to get started!</p>
+  </div>
+</main>
+
+<div id="notif-banner"></div>
+
+<!-- Modal -->
+<div class="overlay" id="modal-overlay" onclick="closeOnBg(event)">
+  <div class="modal">
+    <h2>Add Medicine</h2>
+    <div class="field">
+      <label>Medicine Name</label>
+      <input type="text" id="m-name" placeholder="e.g. Metformin">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Dosage</label>
+        <input type="text" id="m-dose" placeholder="e.g. 500mg">
+      </div>
+      <div class="field">
+        <label>Frequency</label>
+        <select id="m-freq">
+          <option>Once daily</option>
+          <option>Twice daily</option>
+          <option>Three times daily</option>
+          <option>As needed</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Reminder Time</label>
+      <input type="time" id="m-time" value="08:00">
+    </div>
+    <div class="field">
+      <label>Notes</label>
+      <input type="text" id="m-notes" placeholder="e.g. Take with food">
+    </div>
+    <div class="field">
+      <label>Color</label>
+      <div class="color-picker" id="color-picker"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveMedicine()">Save Medicine</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = ['#00C9A7','#FF6B6B','#FFD166','#118AB2','#9B5DE5','#F15BB5','#FE7F2D','#06D6A0'];
+const ICONS = ['💊','💉','🩺','🫀','🧬','🍃','🔵','⭕'];
+
+let medicines = JSON.parse(localStorage.getItem('medicare_meds') || '[]');
+let selectedColor = COLORS[0];
+let notifQueue = [];
+
+// ── Clock & Date ──
+function updateClock() {
+  const now = new Date();
+  const t = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  document.getElementById('clock').textContent = t;
+  const d = now.toLocaleDateString([], {day:'2-digit', month:'short'});
+  document.getElementById('today-date').textContent = d;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Color Picker ──
+function buildColorPicker() {
+  const el = document.getElementById('color-picker');
+  el.innerHTML = COLORS.map((c,i) => `
+    <div class="color-opt${i===0?' selected':''}" style="background:${c}" 
+         onclick="pickColor(this,'${c}')"></div>
+  `).join('');
+}
+function pickColor(el, c) {
+  document.querySelectorAll('.color-opt').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedColor = c;
+}
+buildColorPicker();
+
+// ── Status helpers ──
+function getStatus(timeStr) {
+  const now = new Date();
+  const [h, m] = timeStr.split(':').map(Number);
+  const med = new Date(); med.setHours(h, m, 0, 0);
+  const diff = (med - now) / 60000;
+  if (diff < -30) return 'overdue';
+  if (diff <= 30) return 'now';
+  return 'upcoming';
+}
+
+function formatTime(t) {
+  const [h, m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hh = h % 12 || 12;
+  return `${hh}:${m.toString().padStart(2,'0')} ${ampm}`;
+}
+
+// ── Render ──
+function render() {
+  const list = document.getElementById('med-list');
+  const empty = document.getElementById('empty');
+  const taken = medicines.filter(m => m.taken).length;
+  const total = medicines.length;
+
+  document.getElementById('stat-taken').textContent = taken;
+  document.getElementById('stat-remaining').textContent = total - taken;
+  document.getElementById('stat-total').textContent = total;
+  const pct = total ? Math.round((taken/total)*100) : 0;
+  document.getElementById('prog-pct').textContent = pct + '%';
+  document.getElementById('prog-fill').style.width = pct + '%';
+
+  empty.style.display = total === 0 ? 'block' : 'none';
+
+  list.innerHTML = medicines.map((med, i) => {
+    const status = getStatus(med.time);
+    const statusLabel = status === 'overdue' ? '⚠ Overdue' : status === 'now' ? '🔔 Take Now!' : `⏰ ${formatTime(med.time)}`;
+    const icon = ICONS[i % ICONS.length];
+    return `
+      <div class="med-card${med.taken?' taken':''}" id="card-${i}" style="animation-delay:${i*0.07}s">
+        <div class="med-color-bar" style="background:${med.color}"></div>
+        <div class="med-icon" style="background:${med.color}22">${icon}</div>
+        <div class="med-info">
+          <div class="med-name">${med.name}</div>
+          <div class="med-sub">${med.dose} · ${med.freq}${med.notes ? ' · ' + med.notes : ''}</div>
+          <span class="med-time ${med.taken ? '' : status}">${med.taken ? '✅ Taken' : statusLabel}</span>
+        </div>
+        <div class="med-actions">
+          <button class="btn-take" onclick="takeMed(${i})" ${med.taken?'disabled':''}>
+            ${med.taken ? 'Done' : 'Mark Taken'}
+          </button>
+          <button class="btn-delete" onclick="deleteMed(${i})" title="Remove">🗑</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  save();
+}
+
+function takeMed(i) {
+  medicines[i].taken = true;
+  render();
+  showNotif('✅', medicines[i].name, 'Marked as taken. Great job!', '#00C9A7');
+}
+
+function deleteMed(i) {
+  medicines.splice(i, 1);
+  render();
+}
+
+// ── Modal ──
+function openModal() {
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('m-name').focus();
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.getElementById('m-name').value = '';
+  document.getElementById('m-dose').value = '';
+  document.getElementById('m-notes').value = '';
+  document.getElementById('m-time').value = '08:00';
+  selectedColor = COLORS[0];
+  buildColorPicker();
+}
+function closeOnBg(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+function saveMedicine() {
+  const name = document.getElementById('m-name').value.trim();
+  const dose = document.getElementById('m-dose').value.trim();
+  if (!name) { document.getElementById('m-name').focus(); return; }
+  medicines.push({
+    name, dose: dose || '—',
+    freq: document.getElementById('m-freq').value,
+    time: document.getElementById('m-time').value,
+    notes: document.getElementById('m-notes').value.trim(),
+    color: selectedColor,
+    taken: false
+  });
+  render();
+  closeModal();
+  showNotif('💊', name, 'Added to your daily reminder!', selectedColor);
+}
+
+// ── Notifications ──
+function showNotif(icon, title, body, color) {
+  const banner = document.getElementById('notif-banner');
+  const el = document.createElement('div');
+  el.className = 'notif';
+  el.style.borderLeft = `4px solid ${color}`;
+  el.innerHTML = `<div class="notif-icon">${icon}</div>
+    <div><div class="notif-title">${title}</div><div class="notif-body">${body}</div></div>`;
+  banner.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; el.style.transform='translateX(60px)'; el.style.transition='.4s'; setTimeout(()=>el.remove(), 400); }, 3500);
+}
+
+// ── Reminder Checker (every 30s) ──
+function checkReminders() {
+  const now = new Date();
+  medicines.forEach(med => {
+    if (med.taken) return;
+    const [h, m] = med.time.split(':').map(Number);
+    if (now.getHours() === h && now.getMinutes() === m) {
+      showNotif('🔔', 'Time to take ' + med.name, med.dose + ' · ' + med.freq, med.color);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('💊 MediCare Reminder', { body: `Time to take ${med.name} (${med.dose})`, icon: '💊' });
+      }
+    }
+  });
+}
+setInterval(checkReminders, 30000);
+
+// ── Browser notifications ──
+if ('Notification' in window && Notification.permission === 'default') {
+  setTimeout(() => Notification.requestPermission(), 2000);
+}
+
+// ── Reset taken at midnight ──
+function checkMidnightReset() {
+  const now = new Date();
+  if (now.getHours() === 0 && now.getMinutes() === 0) {
+    medicines.forEach(m => m.taken = false);
+    render();
+  }
+}
+setInterval(checkMidnightReset, 60000);
+
+function save() {
+  localStorage.setItem('medicare_meds', JSON.stringify(medicines));
+}
+
+// ── Default sample medicines ──
+if (medicines.length === 0) {
+  medicines = [
+    { name: 'Vitamin D3', dose: '1000 IU', freq: 'Once daily', time: '08:00', notes: 'With breakfast', color: '#FFD166', taken: false },
+    { name: 'Omega-3', dose: '500mg', freq: 'Twice daily', time: '13:00', notes: '', color: '#118AB2', taken: false },
+    { name: 'Metformin', dose: '500mg', freq: 'Twice daily', time: '20:00', notes: 'With dinner', color: '#FF6B6B', taken: false },
+  ];
+}
+
+render();
+</script>
+</body>
+</html>
